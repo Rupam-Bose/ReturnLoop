@@ -1,0 +1,19 @@
+# Maven build output
+target/
+
+# Environment variables
+.env
+
+# IDE & OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Project instruction documents
+*.docx
+ReturnLoop_5-Day_Execution_Package_Modified.docx
+ReturnLoop_Rupam_Guide_Modified.docx
+ReturnLoop_Sami_Guide_Modified.docx
+ReturnLoop_Siyam_Guide_Modified.docx
