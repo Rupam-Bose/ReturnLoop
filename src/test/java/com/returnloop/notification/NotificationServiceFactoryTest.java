@@ -15,7 +15,7 @@ class NotificationServiceFactoryTest {
                 new InAppNotificationService()));
 
         // Intentional wrong assertion to demonstrate CI failure first:
-        assertThat(factory.getService(NotificationChannel.SMS)).isInstanceOf(EmailNotificationService.class);
+        assertThat(factory.getService(NotificationChannel.SMS)).isInstanceOf(SmsNotificationService.class);
         assertThat(factory.getService(null)).isInstanceOf(EmailNotificationService.class);
     }
 }
