@@ -45,9 +45,11 @@ class JwtTokenProviderTest {
     @Test
     void validateToken_tamperedOrExpired_returnsFalse() {
         String token = provider.generateToken(user);
-        char last = token.charAt(token.length() - 1);
-        char flipped = (last == 'a') ? 'b' : 'a';
-        String tampered = token.substring(0, token.length() - 1) + flipped;
+        int signatureStart = token.lastIndexOf('.') + 1;
+        int tamperAt = signatureStart + (token.length() - signatureStart) / 2;
+        char original = token.charAt(tamperAt);
+        char flipped = (original == 'a') ? 'b' : 'a';
+        String tampered = token.substring(0, tamperAt) + flipped + token.substring(tamperAt + 1);
 
         assertThat(provider.validateToken(tampered)).isFalse();
 
