@@ -293,7 +293,20 @@ Seeded automatically by `DataSeeder` and `DemoDataSeeder` when `APP_SEED_DEMO_DA
 | `BUYER` (Overdue) | `late.buyer@returnloop.demo` | Has 1 seeded 3-day overdue borrow (`30.00` BDT late fee, `SMS` channel) |
 
 ## Monitoring (Bonus)
-_To be added by Sami._
+
+Set `GF_SECURITY_ADMIN_PASSWORD` in `.env`, then start the optional monitoring services.
+
+```sh
+docker compose --profile monitoring up --build
+```
+
+Open [Grafana](http://localhost:3000/d/returnloop) and sign in as `admin` with the password from `.env`. The provisioned ReturnLoop dashboard shows HTTP request rate, p95 latency, JVM heap usage, active borrows, and escrow liability in BDT.
+
+[Prometheus targets](http://localhost:9090/targets) shows whether the `returnloop` scrape is up. Prometheus scrapes `app:8080/actuator/prometheus` every 15 seconds. The security configuration must allow Prometheus to reach that endpoint.
+
+Use `docker compose --profile monitoring down` to stop the stack. The default Compose command starts only the application and PostgreSQL.
+
+<!-- Grafana dashboard screenshot goes here. -->
 
 ## Secondary Deployment (Bonus)
 _To be added by Rupam._
