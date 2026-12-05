@@ -1,7 +1,8 @@
 # ReturnLoop
 
 ## Live Demo
-- **Live App:** https://returnloop.onrender.com
+- **Primary (Render):** https://returnloop.onrender.com
+- **Secondary (Railway):** https://returnloop-production.up.railway.app
 - **Swagger UI:** https://returnloop.onrender.com/swagger-ui.html
 - **Health Check:** https://returnloop.onrender.com/actuator/health
 
@@ -279,7 +280,6 @@ ReturnLoop is deployed on **Render** using the multi-stage `Dockerfile` and a ma
 - **Branches:** `main` (production, protected), `develop` (integration, protected), `feature/*` and `docs/*` (short-lived work branches).
 - **Protection Rules:** Direct pushes to `main` and `develop` are blocked. Merging requires a Pull Request, at least 1 approving review, up-to-date branches, and a passing `build-and-test` check.
 - **Commit & Merge Strategy:** Conventional Commits (`feat(...)`, `test(...)`, `ci(...)`, `docs(...)`, `release: ...`) and merge commits (`--no-ff`) for `develop` → `main` releases (`v0.1.0`, `v1.0.0`).
-- **Branch Protection Evidence:** _(Add screenshots of `main` and `develop` protection rules before final submission.)_
 
 ## Demo Accounts
 Seeded automatically by `DataSeeder` and `DemoDataSeeder` when `APP_SEED_DEMO_DATA=true` *(passwords are provided separately to the examiner and never committed)*:
@@ -292,7 +292,7 @@ Seeded automatically by `DataSeeder` and `DemoDataSeeder` when `APP_SEED_DEMO_DA
 | `BUYER` | `buyer@returnloop.demo` | 500.00 BDT wallet balance (`EMAIL` channel) |
 | `BUYER` (Overdue) | `late.buyer@returnloop.demo` | Has 1 seeded 3-day overdue borrow (`30.00` BDT late fee, `SMS` channel) |
 
-## Monitoring (Bonus)
+## Monitoring
 
 Set `GF_SECURITY_ADMIN_PASSWORD` in `.env`, then start the optional monitoring services.
 
@@ -306,7 +306,9 @@ Open [Grafana](http://localhost:3000/d/returnloop) and sign in as `admin` with t
 
 Use `docker compose --profile monitoring down` to stop the stack. The default Compose command starts only the application and PostgreSQL.
 
-<!-- Grafana dashboard screenshot goes here. -->
+## Secondary Deployment
+ReturnLoop is also deployed on **Railway** using the root `Dockerfile` and a managed **Railway PostgreSQL** database (`Postgres` service linked via `${{Postgres.PG*}}` reference variables).
 
-## Secondary Deployment (Bonus)
-_To be added by Rupam._
+- **Live URL:** https://returnloop-production.up.railway.app
+- **Swagger UI:** https://returnloop-production.up.railway.app/swagger-ui.html
+- **Health Check:** https://returnloop-production.up.railway.app/actuator/health

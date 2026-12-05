@@ -222,7 +222,7 @@
 
     async function showQr(container) {
       const res = await fetch(API + "/containers/" + container.id + "/qr-image", {
-        headers: {Authorization: bearer(getToken()), Accept: "image/png"}
+        headers: {Authorization: "Bearer " + getToken(), Accept: "image/png"}
       });
       if (!res.ok) throw new Error("Could not load QR image (" + res.status + ").");
       const image = await res.blob();
