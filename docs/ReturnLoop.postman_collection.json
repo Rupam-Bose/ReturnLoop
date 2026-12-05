@@ -1,0 +1,456 @@
+{
+  "info": {
+    "name": "ReturnLoop API",
+    "_postman_id": "8e3b9f5a-5d22-4e7a-a8e2-2f0f8190b771",
+    "description": "Complete Postman v2.1 collection for ReturnLoop (CSE 3220) covering Auth, Catalogue, Partners, Containers, Wallet, Borrows, and Inspections.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "adminToken", "value": "" },
+    { "key": "sellerToken", "value": "" },
+    { "key": "seller2Token", "value": "" },
+    { "key": "buyerToken", "value": "" },
+    { "key": "containerQr", "value": "" },
+    { "key": "borrowId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register Buyer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"New Buyer\",\n  \"email\": \"new.buyer@returnloop.demo\",\n  \"password\": \"Passw0rd!\",\n  \"phone\": \"01700000099\",\n  \"role\": \"BUYER\",\n  \"notificationChannel\": \"EMAIL\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Register Seller",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"New Seller\",\n  \"email\": \"new.seller@returnloop.demo\",\n  \"password\": \"Passw0rd!\",\n  \"phone\": \"01700000088\",\n  \"role\": \"SELLER\",\n  \"businessName\": \"Banani Cafe\",\n  \"address\": \"Road 11, Banani, Dhaka\",\n  \"notificationChannel\": \"EMAIL\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.accessToken) pm.collectionVariables.set('adminToken', json.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin@returnloop.demo\",\n  \"password\": \"{{adminPassword}}\"\n}" }
+          }
+        },
+        {
+          "name": "Login Seller 1 (Dhanmondi)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.accessToken) pm.collectionVariables.set('sellerToken', json.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"seller.dhanmondi@returnloop.demo\",\n  \"password\": \"{{demoPassword}}\"\n}" }
+          }
+        },
+        {
+          "name": "Login Seller 2 (Campus)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.accessToken) pm.collectionVariables.set('seller2Token', json.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"seller.campus@returnloop.demo\",\n  \"password\": \"{{demoPassword}}\"\n}" }
+          }
+        },
+        {
+          "name": "Login Buyer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.accessToken) pm.collectionVariables.set('buyerToken', json.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"buyer@returnloop.demo\",\n  \"password\": \"{{demoPassword}}\"\n}" }
+          }
+        },
+        {
+          "name": "Get Current User (/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{buyerToken}}" }],
+            "url": "{{baseUrl}}/api/v1/auth/me"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{buyerToken}}" }],
+            "url": "{{baseUrl}}/api/v1/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Catalogue",
+      "item": [
+        {
+          "name": "List Container Types",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/container-types" }
+        },
+        {
+          "name": "Get Container Type by ID",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/container-types/1" }
+        },
+        {
+          "name": "Create Container Type (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/api/v1/container-types",
+            "body": { "mode": "raw", "raw": "{\n  \"typeName\": \"Bamboo Box\",\n  \"material\": \"BAMBOO\",\n  \"baseDeposit\": 60.00,\n  \"dailyLateFee\": 10.00,\n  \"maxBorrowDays\": 4\n}" }
+          }
+        },
+        {
+          "name": "Update Container Type (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/api/v1/container-types/1",
+            "body": { "mode": "raw", "raw": "{\n  \"typeName\": \"Rice Bowl 750ml\",\n  \"material\": \"PLASTIC\",\n  \"baseDeposit\": 50.00,\n  \"dailyLateFee\": 10.00,\n  \"maxBorrowDays\": 3\n}" }
+          }
+        },
+        {
+          "name": "Delete Container Type (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/container-types/4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Partners",
+      "item": [
+        {
+          "name": "List Partners",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/partners"
+          }
+        },
+        {
+          "name": "Get Partner by ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/partners/1"
+          }
+        },
+        {
+          "name": "Create Partner (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/api/v1/partners",
+            "body": { "mode": "raw", "raw": "{\n  \"userId\": 2,\n  \"businessName\": \"Gulshan Express\",\n  \"address\": \"Gulshan 1, Dhaka\",\n  \"contactNumber\": \"01733000001\",\n  \"supportedTypeIds\": [1, 2]\n}" }
+          }
+        },
+        {
+          "name": "Update Partner (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/api/v1/partners/1",
+            "body": { "mode": "raw", "raw": "{\n  \"businessName\": \"Dhanmondi Kacchi House\",\n  \"address\": \"House 12, Satmasjid Road, Dhanmondi, Dhaka\",\n  \"contactNumber\": \"01711000001\",\n  \"active\": true,\n  \"supportedTypeIds\": [1, 2, 3]\n}" }
+          }
+        },
+        {
+          "name": "Delete Partner (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/partners/3"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Containers",
+      "item": [
+        {
+          "name": "List Containers",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/containers"
+          }
+        },
+        {
+          "name": "Get Container by ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/containers/1"
+          }
+        },
+        {
+          "name": "Get Container by QR UUID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{sellerToken}}" }],
+            "url": "{{baseUrl}}/api/v1/containers/qr/{{containerQr}}"
+          }
+        },
+        {
+          "name": "Get Container QR PNG",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/containers/1/qr"
+          }
+        },
+        {
+          "name": "Create Container (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.qrCodeUuid) pm.collectionVariables.set('containerQr', json.qrCodeUuid);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/api/v1/containers",
+            "body": { "mode": "raw", "raw": "{\n  \"typeId\": 1,\n  \"partnerId\": 1\n}" }
+          }
+        },
+        {
+          "name": "Update Container (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/api/v1/containers/2",
+            "body": { "mode": "raw", "raw": "{\n  \"typeId\": 1,\n  \"partnerId\": 1\n}" }
+          }
+        },
+        {
+          "name": "Apply Condition Action (SELLER)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{seller2Token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/api/v1/containers/1/condition",
+            "body": { "mode": "raw", "raw": "{\n  \"action\": \"SANITIZE\"\n}" }
+          }
+        },
+        {
+          "name": "Retire Container (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/containers/6"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wallet",
+      "item": [
+        {
+          "name": "Get Wallet Balance (BUYER)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{buyerToken}}" }],
+            "url": "{{baseUrl}}/api/v1/wallets/balance"
+          }
+        },
+        {
+          "name": "Top-up Wallet (BUYER)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{buyerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/api/v1/wallets/top-up",
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": 200.00\n}" }
+          }
+        },
+        {
+          "name": "Get Wallet Transactions (BUYER)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{buyerToken}}" }],
+            "url": "{{baseUrl}}/api/v1/wallets/transactions"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Borrows",
+      "item": [
+        {
+          "name": "Issue Container (SELLER)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.id) pm.collectionVariables.set('borrowId', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{sellerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/api/v1/borrows/issue",
+            "body": { "mode": "raw", "raw": "{\n  \"containerQrUuid\": \"{{containerQr}}\",\n  \"buyerEmail\": \"buyer@returnloop.demo\"\n}" }
+          }
+        },
+        {
+          "name": "Return Container (SELLER)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{seller2Token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/api/v1/borrows/return",
+            "body": { "mode": "raw", "raw": "{\n  \"containerQrUuid\": \"{{containerQr}}\"\n}" }
+          }
+        },
+        {
+          "name": "My Active Borrows (BUYER)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{buyerToken}}" }],
+            "url": "{{baseUrl}}/api/v1/borrows/my-active"
+          }
+        },
+        {
+          "name": "Borrow History (SELLER/ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{sellerToken}}" }],
+            "url": "{{baseUrl}}/api/v1/borrows/history"
+          }
+        },
+        {
+          "name": "Get Borrow by ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{buyerToken}}" }],
+            "url": "{{baseUrl}}/api/v1/borrows/{{borrowId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inspections",
+      "item": [
+        {
+          "name": "Inspect Returned Container (SELLER)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{seller2Token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{baseUrl}}/api/v1/inspections",
+            "body": { "mode": "raw", "raw": "{\n  \"borrowId\": {{borrowId}},\n  \"conditionStatus\": \"PASS\",\n  \"notes\": \"Clean and intact\"\n}" }
+          }
+        },
+        {
+          "name": "Get Inspection by Borrow ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{seller2Token}}" }],
+            "url": "{{baseUrl}}/api/v1/inspections/borrow/{{borrowId}}"
+          }
+        }
+      ]
+    }
+  ]
+}
