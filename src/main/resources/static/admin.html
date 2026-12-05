@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ReturnLoop Admin</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <style>
+    #qr-dialog { border: 1px solid var(--border); }
+    #qr-dialog::backdrop { background: rgb(0 0 0 / 50%); }
+    #qr-uuid { overflow-wrap: anywhere; }
+    @media print {
+      body > :not(#qr-dialog), #qr-dialog form { display: none; }
+      #qr-dialog { position: static; border: 0; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">ReturnLoop · Admin</div>
+      <div class="topbar-meta"><span id="admin-email"></span>
+        <button type="button" class="btn-outline-light" onclick="logout()">Log out</button>
+      </div>
+    </div>
+  </header>
+  <main class="container">
+    <div id="admin-msg" class="alert" role="status" aria-live="polite" hidden></div>
+
+    <section class="card">
+      <h2>Container types</h2>
+      <form id="type-form">
+        <input name="recordId" type="hidden">
+        <div class="grid-2">
+          <label>Type name <input name="typeName" maxlength="50" required></label>
+          <label>Material <select name="material">
+            <option>PLASTIC</option><option>SILICONE</option><option>GLASS</option><option>STEEL</option>
+          </select></label>
+          <label>Base deposit (BDT) <input name="baseDeposit" type="number" min="0.01" step="0.01" required></label>
+          <label>Daily late fee (BDT) <input name="dailyLateFee" type="number" min="0" step="0.01" required></label>
+          <label>Max borrow days <input name="maxBorrowDays" type="number" min="1" max="30" required></label>
+        </div>
+        <p><button id="save-type">Add type</button> <button id="cancel-type" type="button" class="btn-secondary" hidden>Cancel edit</button></p>
+      </form>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Type</th><th>Material</th><th>Deposit</th><th>Late fee / day</th><th>Max days</th><th>Actions</th></tr></thead>
+        <tbody id="type-rows"></tbody>
+      </table></div>
+    </section>
+
+    <section class="card">
+      <h2>Partners</h2>
+      <form id="partner-form" hidden>
+        <input name="recordId" type="hidden">
+        <div class="grid-2">
+          <label>Business name <input name="businessName" maxlength="100" required></label>
+          <label>Address <input name="address" required></label>
+          <label>Contact number <input name="contactNumber" maxlength="20"></label>
+          <label>Status <select name="active"><option value="true">Active</option><option value="false">Inactive</option></select></label>
+          <label>Supported container types <select name="supportedTypeIds" multiple size="4"></select></label>
+        </div>
+        <p><button>Save partner</button> <button id="cancel-partner" type="button" class="btn-secondary">Cancel edit</button></p>
+      </form>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Business</th><th>Seller</th><th>Status</th><th>Supported types</th><th>Actions</th></tr></thead>
+        <tbody id="partner-rows"></tbody>
+      </table></div>
+    </section>
+
+    <section class="card">
+      <h2>Containers</h2>
+      <form id="container-form">
+        <div class="grid-2">
+          <label>Container type <select id="stock-type" name="typeId" required></select></label>
+          <label>Stock at partner <select id="stock-partner" name="partnerId" required></select></label>
+        </div>
+        <p><button>Add container</button></p>
+      </form>
+      <div class="grid-2">
+        <label>Filter by container status <select id="container-status"></select></label>
+        <label>Filter by partner <select id="container-partner"></select></label>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>ID</th><th>Type</th><th>Partner</th><th>Status</th><th>Uses</th><th>Actions</th></tr></thead>
+        <tbody id="container-rows"></tbody>
+      </table></div>
+    </section>
+
+    <section class="card">
+      <h2>All borrows</h2>
+      <label>Filter by borrow status <select id="borrow-status"></select></label>
+      <div class="table-wrap"><table>
+        <thead><tr><th>ID</th><th>Container</th><th>Buyer</th><th>Issued by</th><th>Returned to</th><th>Due</th><th>Status</th></tr></thead>
+        <tbody id="borrow-rows"></tbody>
+      </table></div>
+    </section>
+  </main>
+
+  <dialog id="qr-dialog" class="modal-card" aria-labelledby="qr-title">
+    <h2 id="qr-title">Container QR code</h2>
+    <img id="qr-image" width="300" height="300" alt="Scannable container QR code">
+    <p id="qr-uuid" class="mono"></p>
+    <form method="dialog"><button id="print-qr" type="button">Print</button> <button class="btn-secondary">Close</button></form>
+  </dialog>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const byId = id => document.getElementById(id);
+    const typeForm = byId("type-form");
+    const partnerForm = byId("partner-form");
+    const qrDialog = byId("qr-dialog");
+    const typeFields = ["typeName", "material", "baseDeposit", "dailyLateFee", "maxBorrowDays"];
+    let types = [];
+    let partners = [];
+    let containers = [];
+    let qrUrl;
+
+    function options(select, entries, placeholder) {
+      const previous = select.value;
+      select.replaceChildren(...(placeholder ? [new Option(placeholder, "")] : []),
+        ...entries.map(([value, label]) => new Option(label, value)));
+      if ([...select.options].some(option => option.value === previous)) select.value = previous;
+    }
+
+    function renderRows(id, rows, columns, message) {
+      byId(id).innerHTML = rows.length ? rows.map(cells => "<tr>" + cells.map(cell => "<td>" + cell + "</td>").join("") + "</tr>").join("")
+        : '<tr><td colspan="' + columns + '">' + message + "</td></tr>";
+    }
+
+    function action(label, name, id) {
+      return '<button type="button" class="btn-sm btn-secondary" data-action="' + name +
+        '" data-id="' + Number(id) + '">' + label + '</button> ';
+    }
+
+    function badge(status) {
+      return '<span class="badge badge-' + escapeHtml(status) + '">' + escapeHtml(status) + '</span>';
+    }
+
+    function stockPartners() {
+      const typeId = Number(byId("stock-type").value);
+      const eligible = partners.filter(partner => partner.active && partner.supportedTypes.some(type => type.id === typeId));
+      options(byId("stock-partner"), eligible.map(p => [p.id, p.businessName]), "Select an accepting partner");
+    }
+
+    async function loadCatalogue() {
+      [types, partners] = await Promise.all([api("/container-types"), api("/partners")]);
+      renderRows("type-rows", types.map(t => [escapeHtml(t.typeName), escapeHtml(t.material), formatMoney(t.baseDeposit),
+        formatMoney(t.dailyLateFee), Number(t.maxBorrowDays), action("Edit", "edit-type", t.id) + action("Delete", "delete-type", t.id)]), 6, "No container types.");
+      renderRows("partner-rows", partners.map(p => [escapeHtml(p.businessName), escapeHtml(p.sellerEmail),
+        p.active ? "Active" : "Inactive", escapeHtml(p.supportedTypes.map(t => t.typeName).join(", ") || "None"),
+        action("Edit", "edit-partner", p.id)]), 5, "No partners.");
+      options(byId("stock-type"), types.map(t => [t.id, t.typeName]), "Select a type");
+      options(byId("container-partner"), partners.map(p => [p.id, p.businessName]), "All partners");
+      stockPartners();
+      await loadContainers();
+    }
+
+    function filterPath(path, filters) {
+      const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
+      return query.size ? path + "?" + query : path;
+    }
+
+    let containerRequest = 0;
+    async function loadContainers() {
+      const request = ++containerRequest;
+      const result = await api(filterPath("/containers", {
+        status: byId("container-status").value, partnerId: byId("container-partner").value
+      }));
+      if (request !== containerRequest) return;
+      containers = result;
+      renderRows("container-rows", containers.map(c => [Number(c.id), escapeHtml(c.typeName),
+        escapeHtml(c.currentPartnerName || "Unassigned"), badge(c.status), Number(c.usageCount),
+        action("QR", "qr", c.id) + (["AVAILABLE", "DAMAGED"].includes(c.status) ? action("Retire", "retire", c.id) : "")]), 6, "No matching containers.");
+    }
+
+    let borrowRequest = 0;
+    async function loadBorrows() {
+      const request = ++borrowRequest;
+      const rows = await api(filterPath("/borrows/history", {status: byId("borrow-status").value}));
+      if (request !== borrowRequest) return;
+      renderRows("borrow-rows", rows.map(b => [Number(b.id), Number(b.containerId), escapeHtml(b.buyerEmail),
+        escapeHtml(b.issuedByPartnerName), escapeHtml(b.returnedToPartnerName || "—"),
+        escapeHtml(formatDate(b.dueDate)), badge(b.status)]), 7, "No matching borrows.");
+    }
+
+    async function run(task) {
+      hideMessage("admin-msg");
+      try { await task(); } catch (err) { showMessage("admin-msg", err.message, true); }
+    }
+
+    async function save(path, method, body, refresh, message) {
+      await api(path, {method, body});
+      await refresh();
+      showMessage("admin-msg", message);
+    }
+
+    function resetType() {
+      typeForm.reset();
+      typeForm.elements.recordId.value = "";
+      byId("save-type").textContent = "Add type";
+      byId("cancel-type").hidden = true;
+    }
+
+    function editType(type) {
+      typeForm.elements.recordId.value = type.id;
+      typeFields.forEach(key => { typeForm.elements[key].value = type[key]; });
+      byId("save-type").textContent = "Save type";
+      byId("cancel-type").hidden = false;
+      typeForm.elements.typeName.focus();
+    }
+
+    function editPartner(partner) {
+      const fields = partnerForm.elements;
+      fields.recordId.value = partner.id;
+      for (const key of ["businessName", "address", "contactNumber", "active"]) fields[key].value = partner[key] ?? "";
+      options(fields.supportedTypeIds, types.map(t => [t.id, t.typeName]));
+      const selected = new Set(partner.supportedTypes.map(t => String(t.id)));
+      for (const option of fields.supportedTypeIds.options) option.selected = selected.has(option.value);
+      partnerForm.hidden = false;
+      fields.businessName.focus();
+    }
+
+    async function showQr(container) {
+      const res = await fetch(API + "/containers/" + container.id + "/qr-image", {
+        headers: {Authorization: bearer(getToken()), Accept: "image/png"}
+      });
+      if (!res.ok) throw new Error("Could not load QR image (" + res.status + ").");
+      const image = await res.blob();
+      if (qrUrl) URL.revokeObjectURL(qrUrl);
+      qrUrl = URL.createObjectURL(image);
+      byId("qr-image").src = qrUrl;
+      byId("qr-uuid").textContent = container.qrCodeUuid;
+      if (!qrDialog.open) qrDialog.showModal();
+    }
+
+    const admin = requireRole("ADMIN");
+    if (admin) {
+      byId("admin-email").textContent = admin.email;
+      options(byId("container-status"), ["AVAILABLE", "BORROWED", "RETURNED", "CLEANING", "DAMAGED", "RETIRED"]
+        .map(status => [status, status]), "All statuses");
+      options(byId("borrow-status"), ["ACTIVE", "RETURNED", "COMPLETED", "LOST"].map(status => [status, status]), "All statuses");
+      byId("stock-type").addEventListener("change", stockPartners);
+      for (const id of ["container-status", "container-partner"]) byId(id).addEventListener("change", () => run(loadContainers));
+      byId("borrow-status").addEventListener("change", () => run(loadBorrows));
+      byId("cancel-type").addEventListener("click", resetType);
+      byId("cancel-partner").addEventListener("click", () => { partnerForm.hidden = true; });
+      byId("print-qr").addEventListener("click", () => window.print());
+      qrDialog.addEventListener("close", () => {
+        if (qrUrl) URL.revokeObjectURL(qrUrl);
+        qrUrl = null;
+        byId("qr-image").removeAttribute("src");
+      });
+      typeForm.addEventListener("submit", event => {
+        event.preventDefault();
+        run(async () => {
+          const {recordId, typeName, material, baseDeposit, dailyLateFee, maxBorrowDays} = typeForm.elements;
+          await save("/container-types" + (recordId.value ? "/" + recordId.value : ""), recordId.value ? "PUT" : "POST",
+            {typeName: typeName.value.trim(), material: material.value, baseDeposit: baseDeposit.value,
+              dailyLateFee: dailyLateFee.value, maxBorrowDays: Number(maxBorrowDays.value)}, loadCatalogue, "Container type saved.");
+          resetType();
+        });
+      });
+      partnerForm.addEventListener("submit", event => {
+        event.preventDefault();
+        run(async () => {
+          const {recordId, businessName, address, contactNumber, supportedTypeIds, active} = partnerForm.elements;
+          await save("/partners/" + recordId.value, "PUT", {businessName: businessName.value.trim(),
+            address: address.value.trim(), contactNumber: contactNumber.value.trim(),
+            supportedTypeIds: Array.from(supportedTypeIds.selectedOptions, option => Number(option.value)),
+            active: active.value === "true"}, loadCatalogue, "Partner saved.");
+          partnerForm.hidden = true;
+        });
+      });
+      byId("container-form").addEventListener("submit", event => {
+        event.preventDefault();
+        run(() => save("/containers", "POST", {typeId: Number(byId("stock-type").value),
+          partnerId: Number(byId("stock-partner").value)}, loadContainers, "Container added."));
+      });
+      document.querySelector("main").addEventListener("click", event => {
+        const button = event.target.closest("button[data-action]");
+        if (!button) return;
+        const id = Number(button.dataset.id);
+        switch (button.dataset.action) {
+          case "edit-type": editType(types.find(type => type.id === id)); break;
+          case "edit-partner": editPartner(partners.find(partner => partner.id === id)); break;
+          case "qr": run(() => showQr(containers.find(container => container.id === id))); break;
+          case "delete-type":
+            if (confirm("Delete this container type?")) run(() => save("/container-types/" + id, "DELETE", undefined, loadCatalogue, "Container type deleted."));
+            break;
+          case "retire":
+            if (confirm("Retire this container permanently?")) run(() => save("/containers/" + id, "DELETE", undefined, loadContainers, "Container retired."));
+            break;
+        }
+      });
+      run(loadCatalogue);
+      run(loadBorrows);
+    }
+  </script>
+</body>
+</html>
