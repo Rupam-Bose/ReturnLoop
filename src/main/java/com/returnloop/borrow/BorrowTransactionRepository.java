@@ -11,6 +11,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface BorrowTransactionRepository extends JpaRepository<BorrowTransaction, Long> {
+    long countByStatus(BorrowStatus status);
+
+    @Query("select coalesce(sum(b.depositAmount), 0) from BorrowTransaction b where b.status in :statuses")
+    BigDecimal sumDepositByStatusIn(@Param("statuses") Collection<BorrowStatus> statuses);
+
     Optional<BorrowTransaction> findByContainerIdAndStatus(Long containerId, BorrowStatus status);
 
     List<BorrowTransaction> findByBuyerIdAndStatusInOrderByBorrowedAtDesc(Long buyerId, Collection<BorrowStatus> statuses);
