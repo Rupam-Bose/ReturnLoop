@@ -112,10 +112,86 @@ erDiagram
 | RETIRED | Terminal state | — |
 
 ## Security
-_To be added by Siyam._
+
+ReturnLoop uses **stateless JWT authentication** with **Spring Security 6** and **Role-Based Access Control (RBAC)**.
+
+### Authentication & Password Storage
+- **Password Hashing:** `BCryptPasswordEncoder(12)` is used for all stored user passwords.
+- **JWT Tokens (JJWT 0.12.6, HS256):** Signed with `JWT_SECRET` (Base64-encoded, minimum 32 decoded bytes — the application refuses to start if missing or too short). Tokens expire after `JWT_EXPIRATION_MS` (default `86400000` ms / 24 hours).
+- **Token Claims:** `sub` = user email, `uid` = user ID (`Long`), `role` = `ADMIN` | `SELLER` | `BUYER`.
+- **Stateless Filter Chain:** `JwtAuthenticationFilter` parses `Authorization: Bearer <token>`, validates the signature/expiration, and populates `SecurityContextHolder` with a `UserPrincipal(id, email, role)` and authority `ROLE_<role>`. Sessions, CSRF, form login, and HTTP Basic are disabled.
+
+### Role-Based Access Control (RBAC)
+Access is enforced in two layers:
+1. **URL-level rules (`SecurityConfig`):** Only `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/container-types/**`, `/actuator/health/**`, `/actuator/info`, Swagger/OpenAPI docs, and static UI assets are public. Every other request requires a valid JWT.
+2. **Method-level rules (`@EnableMethodSecurity`):** Controllers enforce fine-grained access via `@PreAuthorize("hasRole('ADMIN')")`, `@PreAuthorize("hasRole('SELLER')")`, `@PreAuthorize("hasRole('BUYER')")`, `@PreAuthorize("hasAnyRole(...)")`, or `@PreAuthorize("isAuthenticated()")`, plus ownership checks in services (e.g., sellers can only update their own partner profile or act on containers at their location).
+
+### Error Responses (RFC 7807 `ProblemDetail`)
+Unauthenticated (`401`) and unauthorized (`403`) requests return `application/problem+json` via `JsonAuthenticationEntryPoint`, `JsonAccessDeniedHandler`, and `GlobalExceptionHandler`:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Unauthorized",
+  "status": 401,
+  "detail": "Authentication required or token invalid",
+  "instance": "/api/v1/wallets/balance",
+  "timestamp": "2026-12-03T11:00:00Z"
+}
+```
+
+```json
+{
+  "type": "about:blank",
+  "title": "Forbidden",
+  "status": 403,
+  "detail": "You do not have permission for this resource",
+  "instance": "/api/v1/container-types",
+  "timestamp": "2026-12-03T11:00:00Z"
+}
+```
+
+### Admin Seeding
+On startup, `DataSeeder` (`@Order(1)`) seeds `ROLE_ADMIN`, `ROLE_SELLER`, and `ROLE_BUYER` if missing. When both `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables are provided and the email does not yet exist, `DataSeeder` creates the initial `ADMIN` account (logging only the email, never the password).
 
 ## API Endpoints
-_To be added by Siyam._
+
+Base path: `/api/v1` · Interactive Swagger UI: `/swagger-ui.html`
+
+| # | Method | Path | Roles | Success |
+|---|--------|------|-------|---------|
+| 1 | `POST` | `/api/v1/auth/register` | Public | `201 Created` |
+| 2 | `POST` | `/api/v1/auth/login` | Public | `200 OK` |
+| 3 | `GET` | `/api/v1/auth/me` | Authenticated | `200 OK` |
+| 4 | `POST` | `/api/v1/auth/logout` | Authenticated | `204 No Content` |
+| 5 | `GET` | `/api/v1/container-types` | Public | `200 OK` |
+| 6 | `GET` | `/api/v1/container-types/{id}` | Public | `200 OK` |
+| 7 | `POST` | `/api/v1/container-types` | `ADMIN` | `201 Created` |
+| 8 | `PUT` | `/api/v1/container-types/{id}` | `ADMIN` | `200 OK` |
+| 9 | `DELETE` | `/api/v1/container-types/{id}` | `ADMIN` | `204 No Content` |
+| 10 | `GET` | `/api/v1/partners` | Authenticated | `200 OK` |
+| 11 | `GET` | `/api/v1/partners/{id}` | Authenticated | `200 OK` |
+| 12 | `POST` | `/api/v1/partners` | `ADMIN` | `201 Created` |
+| 13 | `PUT` | `/api/v1/partners/{id}` | `ADMIN`, `SELLER` (own) | `200 OK` |
+| 14 | `DELETE` | `/api/v1/partners/{id}` | `ADMIN` | `204 No Content` |
+| 15 | `GET` | `/api/v1/containers` | `ADMIN`, `SELLER` | `200 OK` |
+| 16 | `GET` | `/api/v1/containers/{id}` | `ADMIN`, `SELLER` | `200 OK` |
+| 17 | `GET` | `/api/v1/containers/qr/{uuid}` | Authenticated | `200 OK` |
+| 18 | `GET` | `/api/v1/containers/{id}/qr-image` | `ADMIN`, `SELLER` | `200 OK` (`image/png`) |
+| 19 | `POST` | `/api/v1/containers` | `ADMIN` | `201 Created` |
+| 20 | `PUT` | `/api/v1/containers/{id}` | `ADMIN` | `200 OK` |
+| 21 | `PUT` | `/api/v1/containers/{id}/condition` | `ADMIN`, `SELLER` | `200 OK` |
+| 22 | `DELETE` | `/api/v1/containers/{id}` | `ADMIN` | `204 No Content` |
+| 23 | `POST` | `/api/v1/borrows/issue` | `SELLER` | `201 Created` |
+| 24 | `POST` | `/api/v1/borrows/return` | `SELLER` | `200 OK` |
+| 25 | `GET` | `/api/v1/borrows/my-active` | `BUYER` | `200 OK` |
+| 26 | `GET` | `/api/v1/borrows/history` | `ADMIN`, `SELLER` | `200 OK` |
+| 27 | `GET` | `/api/v1/borrows/{id}` | `ADMIN`, `SELLER`, `BUYER` | `200 OK` |
+| 28 | `GET` | `/api/v1/wallets/balance` | `BUYER` | `200 OK` |
+| 29 | `POST` | `/api/v1/wallets/top-up` | `BUYER` | `201 Created` |
+| 30 | `GET` | `/api/v1/wallets/transactions` | `BUYER` | `200 OK` |
+| 31 | `POST` | `/api/v1/inspections` | `ADMIN`, `SELLER` | `201 Created` |
+| 32 | `GET` | `/api/v1/inspections/borrow/{borrowId}` | `ADMIN`, `SELLER`, `BUYER` | `200 OK` |
 
 ## Running Locally
 Prerequisites: **Java 21** and **Docker** (for local PostgreSQL 16).
